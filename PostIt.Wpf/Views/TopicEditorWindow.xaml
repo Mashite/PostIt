@@ -1,0 +1,88 @@
+<Window x:Class="PostIt.Wpf.Views.TopicEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{Binding WindowTitle}"
+        Height="520"
+        Width="480"
+        MinHeight="420"
+        MinWidth="420"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        Background="#FFF8F0"
+        FontFamily="Segoe UI">
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="140"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <TextBlock Grid.Row="0" Grid.Column="0" Text="Topic" VerticalAlignment="Center"/>
+        <TextBox Grid.Row="0" Grid.Column="1" AutomationProperties.Name="Topic"
+                 Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}"
+                 Padding="8" Margin="0,0,0,12"/>
+
+        <TextBlock Grid.Row="1" Grid.Column="0" Text="Study day" VerticalAlignment="Center"/>
+        <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,12">
+            <TextBox Width="80" Text="{Binding DayNumber, UpdateSourceTrigger=PropertyChanged}" Padding="8"/>
+            <TextBlock Margin="12,0,0,0" VerticalAlignment="Center"
+                       Text="{Binding MaxDay, StringFormat=of {0} days}"/>
+        </StackPanel>
+
+        <TextBlock Grid.Row="2" Grid.Column="0" Text="Estimated minutes" VerticalAlignment="Center"/>
+        <TextBox Grid.Row="2" Grid.Column="1" Width="80" HorizontalAlignment="Left"
+                 Text="{Binding EstimatedMinutes, UpdateSourceTrigger=PropertyChanged}"
+                 Padding="8" Margin="0,0,0,12"/>
+
+        <TextBlock Grid.Row="3" Grid.Column="0" Text="Status" VerticalAlignment="Center"/>
+        <ComboBox Grid.Row="3" Grid.Column="1"
+                  AutomationProperties.Name="Status"
+                  ItemsSource="{Binding StatusOptions}"
+                  SelectedItem="{Binding Status}"
+                  Padding="6" Margin="0,0,0,12">
+            <ComboBox.ItemTemplate>
+                <DataTemplate>
+                    <TextBlock Text="{Binding Converter={StaticResource StatusToLabel}}"/>
+                </DataTemplate>
+            </ComboBox.ItemTemplate>
+        </ComboBox>
+
+        <TextBlock Grid.Row="4" Grid.Column="0" Text="Post-it color" VerticalAlignment="Center"/>
+        <DockPanel Grid.Row="4" Grid.Column="1" Margin="0,0,0,12">
+            <Border DockPanel.Dock="Right" Width="34" Margin="8,0,0,0" CornerRadius="5"
+                    BorderBrush="#D7CCC8" BorderThickness="1"
+                    Background="{Binding ColorIndex, Converter={StaticResource ColorIndexToBrush}}"/>
+            <ComboBox AutomationProperties.Name="Post-it color" ItemsSource="{Binding ColorOptions}"
+                      SelectedIndex="{Binding ColorIndex}" Padding="6"/>
+        </DockPanel>
+
+        <TextBlock Grid.Row="5" Grid.Column="0" Text="Private notes" Margin="0,6,0,0"/>
+        <TextBox Grid.Row="5" Grid.Column="1" AutomationProperties.Name="Private notes"
+                 Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}"
+                 AcceptsReturn="True"
+                 TextWrapping="Wrap"
+                 VerticalScrollBarVisibility="Auto"
+                 MinHeight="110"
+                 Padding="8" Margin="0,0,0,12"/>
+
+        <TextBlock Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="2"
+                   Text="{Binding ValidationMessage}"
+                   Foreground="#C62828"
+                   Margin="0,0,0,12"/>
+
+        <StackPanel Grid.Row="7" Grid.Column="0" Grid.ColumnSpan="2"
+                    Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Cancel" Width="96" Height="36" Margin="0,0,8,0" IsCancel="True" Click="Cancel_Click"/>
+            <Button Content="Save" Width="96" Height="36" IsDefault="True" Click="Save_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>
