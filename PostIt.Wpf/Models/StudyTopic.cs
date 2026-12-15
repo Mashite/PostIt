@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
 namespace PostIt.Wpf.Models;
 
 public sealed class StudyTopic
@@ -9,4 +12,7 @@ public sealed class StudyTopic
     public int EstimatedMinutes { get; set; } = 60;
     public TopicStatus Status { get; set; } = TopicStatus.NotStarted;
     public int ColorIndex { get; set; }
+
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? ExtraData { get; set; }
 }

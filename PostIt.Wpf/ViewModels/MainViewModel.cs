@@ -12,6 +12,8 @@ public sealed class MainViewModel : ViewModelBase
     private enum BoardView { Today, SelectedDay, AllDays }
 
     private readonly IStudyPlanStore _store;
+    private StudyPlan _plan = new();
+    private Dictionary<Guid, int> _curriculumOrder = [];
     private DateOnly _startDate;
     private DateOnly _today;
     private BoardView _view;
@@ -35,6 +37,8 @@ public sealed class MainViewModel : ViewModelBase
         SelectDayCommand = new RelayCommand<DayBoardViewModel>(SelectDay);
         ShowTodayCommand = new RelayCommand(ShowToday);
         ShowAllDaysCommand = new RelayCommand(ShowAllDays);
+        ArchiveCommand = new RelayCommand(ShowArchive);
+        StudyNextCommand = new RelayCommand(StudyNext, () => NextTopic is not null);
         AddTopicCommand = new RelayCommand(AddTopic);
         EditTopicCommand = new RelayCommand<TopicCardViewModel>(EditTopic);
         DeleteTopicCommand = new RelayCommand<TopicCardViewModel>(DeleteTopic);
@@ -47,9 +51,14 @@ public sealed class MainViewModel : ViewModelBase
     public ObservableCollection<DayBoardViewModel> Days { get; }
     public ObservableCollection<DayBoardViewModel> VisibleDays { get; }
 
+    public ReviewTopic[] ReviewTopics() => Days.SelectMany(day => day.Topics)
+        .Select(card => new ReviewTopic(card.Id, card.Title, card.Status)).ToArray();
+
     public ICommand SelectDayCommand { get; }
     public ICommand ShowTodayCommand { get; }
     public ICommand ShowAllDaysCommand { get; }
+    public ICommand ArchiveCommand { get; }
+    public ICommand StudyNextCommand { get; }
     public ICommand AddTopicCommand { get; }
     public ICommand EditTopicCommand { get; }
     public ICommand DeleteTopicCommand { get; }
@@ -128,6 +137,14 @@ public sealed class MainViewModel : ViewModelBase
     public bool IsAllDays => _view == BoardView.AllDays;
     public bool IsToday => _view == BoardView.Today;
     public bool HasVisibleDays => VisibleDays.Count > 0;
+    public string? PlanUpdateNotice => _plan.CurriculumVersion >= StudyPlanExpansion.Version ? null : _store.UpgradeNotice;
+    public bool HasArchive => _plan.ArchivedTopics.Count > 0;
+    public bool CanResizePlan => _plan.CurriculumVersion < StudyPlanExpansion.Version;
+    public int RemainingCount => TotalCount - CompletedCount;
+    public int EstimatedMinutes { get; private set; }
+    public decimal ActualMinutes { get; private set; }
+    public TopicCardViewModel? NextTopic { get; private set; }
+    public string NextTopicLabel => NextTopic is { } next ? $"Next · {next.Title}" : "Study plan complete";
     public string EmptyBoardMessage => IsAllDays
         ? "No study days match your filters."
         : $"No study day is scheduled for today, {_today:MMM d}. Choose another study day to see its cards.";
@@ -221,20 +238,13 @@ public sealed class MainViewModel : ViewModelBase
         }
     }
 
-    private void Load()
-    {
-        var plan = _store.Load();
-        if (plan.StartDate is null)
-        {
-            plan.StartDate = DateOnly.FromDateTime(DateTime.Today);
-            _store.Save(plan);
-        }
-
-        RebuildFromPlan(plan);
-    }
+    private void Load() => RebuildFromPlan(_store.Load());
 
     private void RebuildFromPlan(StudyPlan plan)
     {
+        _plan = plan;
+        _curriculumOrder = plan.CurriculumTopicIds?.Select((id, index) => (id, index))
+            .ToDictionary(item => item.id, item => item.index) ?? [];
         TotalDays = plan.TotalDays;
         _startDate = plan.StartDate ?? DateOnly.FromDateTime(DateTime.Today);
         _startDate = _startDate > DateOnly.FromDateTime(LatestStartDate)
@@ -248,7 +258,7 @@ public sealed class MainViewModel : ViewModelBase
             Days.Add(CreateDay(day));
         }
 
-        foreach (var topic in plan.Topics.OrderBy(t => t.DayNumber).ThenBy(t => t.Title))
+        foreach (var topic in plan.Topics.OrderBy(t => t.DayNumber).ThenBy(t => StudyOrder(t.Id, t.DayNumber)).ThenBy(t => t.Title))
         {
             var dayNumber = Math.Clamp(topic.DayNumber, 1, TotalDays);
             topic.DayNumber = dayNumber;
@@ -258,6 +268,9 @@ public sealed class MainViewModel : ViewModelBase
 
         RefreshAllStats();
         ShowToday();
+        OnPropertyChanged(nameof(PlanUpdateNotice));
+        OnPropertyChanged(nameof(HasArchive));
+        OnPropertyChanged(nameof(CanResizePlan));
     }
 
     private DayBoardViewModel CreateDay(int dayNumber) =>
@@ -311,14 +324,57 @@ public sealed class MainViewModel : ViewModelBase
 
         Days[card.DayNumber - 1].Topics.Remove(card);
         card.MoveToDay(targetDay);
-        Days[targetDay - 1].Topics.Add(card);
+        InsertCard(Days[targetDay - 1], card);
         SelectDay(Days[targetDay - 1]);
         PersistAndRefresh();
     }
 
+    private int StudyOrder(Guid id, int day)
+    {
+        var order = _curriculumOrder.GetValueOrDefault(id, int.MaxValue - 1);
+        return day == DefaultStudyPlan.DayCount && order == SeniorCurriculum.Lessons.Count - 1
+            ? int.MaxValue : order;
+    }
+
+    private void InsertCard(DayBoardViewModel day, TopicCardViewModel card)
+    {
+        var order = StudyOrder(card.Id, day.DayNumber);
+        var index = 0;
+        while (index < day.Topics.Count && StudyOrder(day.Topics[index].Id, day.DayNumber) <= order)
+        {
+            index++;
+        }
+
+        day.Topics.Insert(index, card);
+    }
+
     private TopicCardViewModel CreateCard(StudyTopic topic)
     {
-        return new TopicCardViewModel(topic, PersistAndRefresh, EditTopicCommand, DeleteTopicCommand);
+        LegacyStudyCatalog.TryIdentify(topic, out var hint, out _);
+        if (_curriculumOrder.TryGetValue(topic.Id, out var index) && index < SeniorCurriculum.Lessons.Count)
+        {
+            hint = SeniorCurriculum.Lessons[index].StudyHint;
+        }
+
+        return new TopicCardViewModel(topic, PersistAndRefresh, EditTopicCommand, DeleteTopicCommand, hint);
+    }
+
+    private void StudyNext()
+    {
+        if (NextTopic is { } topic)
+        {
+            ChangeView(BoardView.SelectedDay, Days[topic.DayNumber - 1]);
+            EditTopic(topic);
+        }
+    }
+
+    private void ShowArchive()
+    {
+        var window = new ArchivedTopicsWindow(_plan.ArchivedTopics)
+        {
+            Owner = Application.Current.MainWindow
+        };
+        window.ShowDialog();
     }
 
     private void AddTopic()
@@ -345,7 +401,7 @@ public sealed class MainViewModel : ViewModelBase
             ColorIndex = editor.ColorIndex
         };
 
-        Days[topic.DayNumber - 1].Topics.Add(CreateCard(topic));
+        InsertCard(Days[topic.DayNumber - 1], CreateCard(topic));
         if (!IsAllDays && _selectedDay?.DayNumber != topic.DayNumber)
         {
             ChangeView(BoardView.SelectedDay, Days[topic.DayNumber - 1]);
@@ -379,7 +435,7 @@ public sealed class MainViewModel : ViewModelBase
         {
             Days[oldDay - 1].Topics.Remove(card);
             card.MoveToDay(editor.DayNumber);
-            Days[editor.DayNumber - 1].Topics.Add(card);
+            InsertCard(Days[editor.DayNumber - 1], card);
         }
 
         PersistAndRefresh();
@@ -409,6 +465,11 @@ public sealed class MainViewModel : ViewModelBase
 
     private void ApplyDays()
     {
+        if (!CanResizePlan)
+        {
+            return;
+        }
+
         if (TotalDays > Days.Count)
         {
             for (var day = Days.Count + 1; day <= TotalDays; day++)
@@ -456,20 +517,17 @@ public sealed class MainViewModel : ViewModelBase
             return;
         }
 
-        var plan = DefaultStudyPlan.Create(40);
+        var plan = DefaultStudyPlan.Create();
         _store.Save(plan);
         RebuildFromPlan(plan);
     }
 
     private void PersistAndRefresh()
     {
-        var plan = new StudyPlan
-        {
-            StartDate = _startDate,
-            TotalDays = Days.Count,
-            Topics = Days.SelectMany(d => d.Topics).Select(t => t.ToModel()).ToList()
-        };
-        _store.Save(plan);
+        _plan.StartDate = _startDate;
+        _plan.TotalDays = Days.Count;
+        _plan.Topics = Days.SelectMany(d => d.Topics).Select(t => t.ToModel()).ToList();
+        _store.Save(_plan);
         RefreshAllStats();
         ApplyFilter();
     }
@@ -488,6 +546,16 @@ public sealed class MainViewModel : ViewModelBase
         NeedReviewCount = all.Count(t => t.Status == TopicStatus.NeedReview);
         RemainingMinutes = all.Where(t => t.Status != TopicStatus.Completed).Sum(t => t.EstimatedMinutes);
         ProgressPercent = TotalCount == 0 ? 0 : CompletedCount * 100.0 / TotalCount;
+        EstimatedMinutes = all.Sum(topic => topic.EstimatedMinutes);
+        ActualMinutes = all.Sum(topic => topic.ActualMinutes);
+        NextTopic = all.Where(topic => topic.Status != TopicStatus.Completed &&
+                (_curriculumOrder.Count == 0 || _curriculumOrder.ContainsKey(topic.Id)))
+            .OrderBy(topic => topic.DayNumber).ThenBy(topic => StudyOrder(topic.Id, topic.DayNumber)).FirstOrDefault();
+        OnPropertyChanged(nameof(RemainingCount));
+        OnPropertyChanged(nameof(EstimatedMinutes));
+        OnPropertyChanged(nameof(ActualMinutes));
+        OnPropertyChanged(nameof(NextTopicLabel));
+        CommandManager.InvalidateRequerySuggested();
         OnPropertyChanged(nameof(ProgressLabel));
     }
 

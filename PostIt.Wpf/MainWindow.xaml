@@ -40,7 +40,7 @@
                 </StackPanel>
 
                 <UniformGrid Grid.Column="1" Rows="1" Columns="5" Margin="0,0,20,0">
-                    <Border Background="#FFF59D" CornerRadius="12" Margin="0,0,8,0" Padding="10,10">
+                    <Border Background="#C5E1A5" CornerRadius="12" Margin="0,0,8,0" Padding="10,10">
                         <StackPanel>
                             <TextBlock Text="Completed" FontSize="12" Foreground="#5D4037"/>
                             <TextBlock Text="{Binding CompletedSummary}"
@@ -48,7 +48,7 @@
                                        Foreground="{StaticResource InkBrush}"/>
                         </StackPanel>
                     </Border>
-                    <Border Background="#C5E1A5" CornerRadius="12" Margin="0,0,8,0" Padding="10,10">
+                    <Border Background="#FFF59D" CornerRadius="12" Margin="0,0,8,0" Padding="10,10">
                         <StackPanel>
                             <TextBlock Text="In Progress" FontSize="12" Foreground="#33691E"/>
                             <TextBlock Text="{Binding InProgressCount}" FontSize="28" FontWeight="SemiBold" Foreground="#1B5E20"/>
@@ -78,7 +78,8 @@
                 </UniformGrid>
 
                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,10">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,10"
+                                IsEnabled="{Binding CanResizePlan}">
                         <TextBlock Text="Study days" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="#5D4037"/>
                         <TextBox Width="56" Text="{Binding TotalDays, UpdateSourceTrigger=PropertyChanged}" Padding="6"/>
                         <Button Content="Apply" Margin="8,0,0,0" Command="{Binding ApplyDaysCommand}"/>
@@ -124,11 +125,26 @@
                             </Style>
                         </Button.Style>
                     </Button>
+                    <Button Content="Archive" Command="{Binding ArchiveCommand}" Style="{StaticResource ViewButton}"
+                            Visibility="{Binding HasArchive, Converter={StaticResource BoolToVisibility}}"/>
                     <TextBlock Text="Study day" VerticalAlignment="Center" Margin="12,0,8,0"/>
                     <ComboBox AutomationProperties.Name="Study day" Width="198" Padding="7,4"
                               VerticalAlignment="Center" ItemsSource="{Binding Days}"
                               DisplayMemberPath="Header" SelectedItem="{Binding DayPickerSelection}"/>
                 </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border DockPanel.Dock="Top" Background="{StaticResource PanelBrush}" Padding="24,6">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding RemainingCount, StringFormat={}{0} topics left}" Margin="0,0,16,0"/>
+                    <TextBlock Text="{Binding EstimatedMinutes, StringFormat={}{0:N0} min planned}" Margin="0,0,16,0"/>
+                    <TextBlock Text="{Binding ActualMinutes, StringFormat={}{0:0.##} min recorded}"/>
+                </StackPanel>
+                <Button Command="{Binding StudyNextCommand}" HorizontalAlignment="Left" Padding="8,4">
+                    <TextBlock Text="{Binding NextTopicLabel}" TextTrimming="CharacterEllipsis" MaxWidth="520"/>
+                </Button>
             </DockPanel>
         </Border>
 
@@ -165,6 +181,12 @@
                 </Grid>
                 </Border>
             </DockPanel>
+        </Border>
+
+        <Border DockPanel.Dock="Top" Padding="24,8" Background="#FFECB3"
+                Visibility="{Binding PlanUpdateNotice, Converter={StaticResource NullOrEmptyToVisibility}}">
+            <TextBlock Text="{Binding PlanUpdateNotice}" TextWrapping="Wrap"
+                       Foreground="{StaticResource InkBrush}"/>
         </Border>
 
         <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20,12,8,20">

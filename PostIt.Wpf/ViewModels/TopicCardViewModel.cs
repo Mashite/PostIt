@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Windows.Input;
 using PostIt.Wpf.Models;
 
@@ -6,6 +7,7 @@ namespace PostIt.Wpf.ViewModels;
 public sealed class TopicCardViewModel : ViewModelBase
 {
     private readonly Action _onChanged;
+    private readonly Dictionary<string, JsonElement>? _extraData;
     private string _title;
     private string? _notes;
     private int _dayNumber;
@@ -13,9 +15,12 @@ public sealed class TopicCardViewModel : ViewModelBase
     private TopicStatus _status;
     private int _colorIndex;
 
-    public TopicCardViewModel(StudyTopic topic, Action onChanged, ICommand editCommand, ICommand deleteCommand)
+    public TopicCardViewModel(StudyTopic topic, Action onChanged, ICommand editCommand, ICommand deleteCommand,
+        string? studyHint = null)
     {
         Id = topic.Id;
+        StudyHint = studyHint;
+        _extraData = topic.ExtraData;
         _title = topic.Title;
         _notes = topic.Notes;
         _dayNumber = topic.DayNumber;
@@ -29,6 +34,9 @@ public sealed class TopicCardViewModel : ViewModelBase
     }
 
     public Guid Id { get; }
+    public string? StudyHint { get; }
+    public decimal ActualMinutes => _extraData?.TryGetValue("actualMinutes", out var value) == true &&
+        value.ValueKind == JsonValueKind.Number && value.TryGetDecimal(out var minutes) && minutes >= 0 ? minutes : 0;
 
     public ICommand EditCommand { get; }
     public ICommand DeleteCommand { get; }
@@ -40,6 +48,8 @@ public sealed class TopicCardViewModel : ViewModelBase
     public int EstimatedMinutes => _estimatedMinutes;
     public TopicStatus Status => _status;
     public int ColorIndex => _colorIndex;
+    public string? SavedStudyPrompt => _extraData?.TryGetValue("studyPrompt", out var prompt) == true &&
+        prompt.ValueKind == JsonValueKind.String ? prompt.GetString() : null;
 
     public void MoveToDay(int dayNumber)
     {
@@ -65,7 +75,8 @@ public sealed class TopicCardViewModel : ViewModelBase
         DayNumber = DayNumber,
         EstimatedMinutes = EstimatedMinutes,
         Status = Status,
-        ColorIndex = ColorIndex
+        ColorIndex = ColorIndex,
+        ExtraData = _extraData
     };
 
     private void CycleStatus()

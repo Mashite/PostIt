@@ -5,6 +5,7 @@ namespace PostIt.Wpf.ViewModels;
 
 public sealed class TopicEditorViewModel : ViewModelBase
 {
+    private readonly TopicCardViewModel? _existing;
     private string _title;
     private string? _notes;
     private int _dayNumber;
@@ -15,6 +16,7 @@ public sealed class TopicEditorViewModel : ViewModelBase
 
     public TopicEditorViewModel(string windowTitle, TopicCardViewModel? existing, int defaultDay, int maxDay)
     {
+        _existing = existing;
         WindowTitle = windowTitle;
         MaxDay = Math.Max(1, maxDay);
         _title = existing?.Title ?? string.Empty;
@@ -83,5 +85,24 @@ public sealed class TopicEditorViewModel : ViewModelBase
 
         ValidationMessage = null;
         return true;
+    }
+
+    public string BuildStudyPrompt()
+    {
+        if (_existing?.SavedStudyPrompt is { Length: > 0 } customPrompt)
+        {
+            return customPrompt;
+        }
+
+        var hint = _existing?.StudyHint;
+        return $"""
+            Help me prepare for a senior .NET developer or technical lead interview on {Title.Trim()}.
+            {(!string.IsNullOrWhiteSpace(hint) ? $"Study focus: {hint}{Environment.NewLine}" : string.Empty)}
+            1. Explain the concept in simple English and show a practical C# or .NET example.
+            2. Use a manufacturing or industrial automation scenario when it fits. Discuss production tradeoffs, reliability, performance, and security where relevant.
+            3. Explain what senior interviewers look for and ask one interview question at a time. Wait for my answer before you give feedback or ask another question.
+            4. Give specific feedback and explain how I can improve my answer. Finish with a short exercise or review.
+            5. If I ask for a cheat sheet, summarize the key ideas with a compact example and common pitfalls.
+            """;
     }
 }

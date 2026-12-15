@@ -81,6 +81,7 @@
 
         <StackPanel Grid.Row="7" Grid.Column="0" Grid.ColumnSpan="2"
                     Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Copy study prompt" Height="36" Margin="0,0,16,0" Click="CopyStudyPrompt_Click"/>
             <Button Content="Cancel" Width="96" Height="36" Margin="0,0,8,0" IsCancel="True" Click="Cancel_Click"/>
             <Button Content="Save" Width="96" Height="36" IsDefault="True" Click="Save_Click"/>
         </StackPanel>

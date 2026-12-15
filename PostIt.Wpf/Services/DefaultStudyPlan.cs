@@ -4,10 +4,11 @@ namespace PostIt.Wpf.Services;
 
 public static class DefaultStudyPlan
 {
-    public static StudyPlan Create(int totalDays = 40)
-    {
-        var topics = new List<(int Day, string Title, int Minutes, string? Notes)>
-        {
+    public const int DayCount = 40;
+    internal const string FinalMockTitle = "Full mock interview and recap";
+
+    internal static IReadOnlyList<(int Day, string Title, int Minutes, string? Notes)> OriginalTopics { get; } =
+        [
             (1, "C# type system: value vs reference, records, structs", 75, "Be ready to explain stack vs heap without hand-waving."),
             (1, "Nullable reference types and modern C# features", 60, "Focus on C# 10–13 features you would use in production."),
             (2, "LINQ internals and deferred execution", 60, "Where allocations hide, and when LINQ is the wrong tool."),
@@ -87,32 +88,19 @@ public static class DefaultStudyPlan
             (39, "Coding interview: complexity and communication", 90, "Narrate tradeoffs; tests; edge cases."),
             (39, "Live-coding habits that read as senior", 45, null),
             (40, "Company research and questions for them", 45, "Ask about delivery, quality, and lead expectations."),
-            (40, "Full mock interview and recap", 90, "Close gaps for the last week.")
-        };
+            (40, FinalMockTitle, 90, "Close gaps for the last week.")
+        ];
 
-        var plan = new StudyPlan
+    public static StudyPlan Create()
+    {
+        var topics = Enumerable.Range(0, SeniorCurriculum.Lessons.Count).Select(SeniorCurriculum.CreateTopic).ToList();
+        return new StudyPlan
         {
             StartDate = DateOnly.FromDateTime(DateTime.Today),
-            TotalDays = Math.Max(1, totalDays)
+            TotalDays = DayCount,
+            CurriculumVersion = StudyPlanExpansion.Version,
+            CurriculumTopicIds = topics.Select(topic => topic.Id).ToList(),
+            Topics = topics
         };
-        var color = 0;
-        foreach (var (day, title, minutes, notes) in topics)
-        {
-            if (day > plan.TotalDays)
-            {
-                continue;
-            }
-
-            plan.Topics.Add(new StudyTopic
-            {
-                Title = title,
-                Notes = notes,
-                DayNumber = day,
-                EstimatedMinutes = minutes,
-                ColorIndex = color++ % NoteColors.Palette.Length
-            });
-        }
-
-        return plan;
     }
 }
